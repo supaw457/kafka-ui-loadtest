@@ -250,6 +250,84 @@
             padding: 0.5rem 1rem;
             border-radius: 6px;
         }
+
+        /* Consumer specific styles */
+        .consumer-topic-badge {
+            background-color: rgba(76, 175, 80, 0.1);
+            color: var(--success-color);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .consumer-topic-badge:hover {
+            background-color: rgba(76, 175, 80, 0.2);
+        }
+
+        .consumer-topic-badge.selected {
+            background-color: var(--success-color);
+            color: white;
+        }
+
+        .message-item {
+            border-left: 4px solid var(--primary-color);
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            background-color: #f8f9fa;
+            border-radius: 0 8px 8px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+        }
+
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+            font-size: 0.8rem;
+            color: #6c757d;
+        }
+
+        .message-content {
+            background-color: white;
+            padding: 0.75rem;
+            border-radius: 4px;
+            border: 1px solid #e9ecef;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .message-key {
+            background-color: rgba(255, 193, 7, 0.1);
+            color: var(--warning-color);
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-weight: 500;
+            margin-right: 0.5rem;
+        }
+
+        .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        .status-running {
+            background-color: rgba(76, 175, 80, 0.1);
+            color: var(--success-color);
+        }
+
+        .status-stopped {
+            background-color: rgba(108, 117, 125, 0.1);
+            color: #6c757d;
+        }
+
+        .message-timestamp {
+            font-size: 0.75rem;
+            color: #adb5bd;
+        }
     </style>
 </head>
 
@@ -275,6 +353,12 @@
                     <button class="nav-link" id="create-tab" data-bs-toggle="tab" data-bs-target="#create" type="button"
                         role="tab" aria-controls="create" aria-selected="false">
                         <i class="fas fa-plus-circle me-2"></i>Create Topic
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="consumer-tab" data-bs-toggle="tab" data-bs-target="#consumer"
+                        type="button" role="tab" aria-controls="consumer" aria-selected="false">
+                        <i class="fas fa-download me-2"></i>Consumer
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
@@ -407,6 +491,145 @@
                     </div>
                 </div>
 
+                <!-- Consumer Tab -->
+                <div class="tab-pane fade" id="consumer" role="tabpanel" aria-labelledby="consumer-tab">
+                    <div class="card mb-4">
+                        <div class="card-header d-flex align-items-center">
+                            <span class="icon-container">
+                                <i class="fas fa-download"></i>
+                            </span>
+                            <span>Consumer Control</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label for="consumerTopics" class="form-label">Select Topics to Consume:</label>
+                                <div class="topics-container" id="consumerTopicBadges">
+                                    <!-- Consumer topic badges will be populated here -->
+                                </div>
+                                <button onclick="loadConsumerTopics()" class="btn btn-outline-secondary btn-sm mt-2">
+                                    <i class="fas fa-sync-alt me-1"></i> Refresh Topics
+                                </button>
+                            </div>
+
+                            <div class="d-flex gap-2 mb-3">
+                                <button onclick="startConsuming()" class="btn btn-success" id="startConsumerBtn">
+                                    <i class="fas fa-play me-2"></i>Start Consumer
+                                </button>
+                                <button onclick="stopConsuming()" class="btn btn-danger" id="stopConsumerBtn" disabled>
+                                    <i class="fas fa-stop me-2"></i>Stop Consumer
+                                </button>
+                                <button onclick="clearMessages()" class="btn btn-outline-warning" id="clearMessagesBtn">
+                                    <i class="fas fa-trash me-2"></i>Clear Messages
+                                </button>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">
+                                            <i class="fas fa-info-circle me-2"></i>Consumer Status
+                                        </div>
+                                        <div class="card-body">
+                                            <div id="consumerStatus">
+                                                <div class="text-muted">Consumer is stopped</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">
+                                            <i class="fas fa-chart-bar me-2"></i>Message Count
+                                        </div>
+                                        <div class="card-body">
+                                            <div id="messageCount">
+                                                <div class="h4 mb-0">0</div>
+                                                <small class="text-muted">Total messages consumed</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center">
+                                <span class="icon-container">
+                                    <i class="fas fa-list"></i>
+                                </span>
+                                <span>Consumed Messages</span>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button onclick="refreshMessages()" class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-sync-alt me-1"></i>Refresh
+                                </button>
+                                <button onclick="loadMoreMessages()" class="btn btn-outline-secondary btn-sm" id="loadMoreBtn">
+                                    <i class="fas fa-chevron-down me-1"></i>Load More
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="messagesContainer">
+                                <div class="text-muted text-center py-4">
+                                    <i class="fas fa-inbox fa-2x mb-2"></i>
+                                    <div>No messages consumed yet</div>
+                                    <small>Start consumer to see messages here</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- One-time Consumer -->
+                    <div class="card mb-4">
+                        <div class="card-header d-flex align-items-center">
+                            <span class="icon-container">
+                                <i class="fas fa-search"></i>
+                            </span>
+                            <span>One-time Consumer (Testing)</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label for="maxMessages" class="form-label">Max Messages:</label>
+                                        <input type="number" class="form-control" id="maxMessages" value="10" min="1" max="100">
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label for="timeout" class="form-label">Timeout (ms):</label>
+                                        <input type="number" class="form-control" id="timeout" value="30000" min="5000" max="60000">
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="mb-3">
+                                        <label class="form-label">&nbsp;</label>
+                                        <div>
+                                            <button onclick="consumeOnce()" class="btn btn-primary w-100" id="consumeOnceBtn">
+                                                <i class="fas fa-play me-2"></i>Consume Once
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card response-container">
+                        <div class="card-header d-flex align-items-center">
+                            <span class="icon-container">
+                                <i class="fas fa-reply"></i>
+                            </span>
+                            <span>Consumer Response</span>
+                        </div>
+                        <div class="card-body">
+                            <textarea id="consumerResponse" class="form-control" rows="5" readonly></textarea>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Delete Topic Tab -->
                 <div class="tab-pane fade" id="delete" role="tabpanel" aria-labelledby="delete-tab">
                     <div class="card card-danger mb-4">
@@ -484,6 +707,12 @@
             // Load delete topics when tab is clicked
             document.getElementById('delete-tab').addEventListener('click', function () {
                 loadDeleteTopics();
+            });
+
+            // Load consumer topics when tab is clicked
+            document.getElementById('consumer-tab').addEventListener('click', function () {
+                loadConsumerTopics();
+                checkConsumerStatus();
             });
         });
 
@@ -860,6 +1089,405 @@
                 mainContainer.insertBefore(alertDiv, mainContainer.firstChild);
             }
         });
+
+        // === Consumer Functions ===
+
+        let selectedConsumerTopics = [];
+        let messageOffset = 0;
+        let consumerStatusInterval;
+
+        // Function to load topics for consumer
+        function loadConsumerTopics() {
+            const consumerTopicBadges = document.getElementById('consumerTopicBadges');
+            consumerTopicBadges.innerHTML = '<div class="d-flex align-items-center"><div class="spinner-border text-success" role="status"></div><span class="ms-2">Loading topics...</span></div>';
+
+            fetch('http://localhost:3000/topics')
+                .then(response => response.json())
+                .then(data => {
+                    consumerTopicBadges.innerHTML = '';
+                    if (data.length === 0) {
+                        consumerTopicBadges.innerHTML = '<div class="text-muted">No topics available</div>';
+                    } else {
+                        data.forEach(topic => {
+                            const badge = document.createElement('span');
+                            badge.className = 'topic-badge consumer-topic-badge';
+                            badge.textContent = topic;
+                            badge.onclick = function () {
+                                toggleConsumerTopic(this, topic);
+                            };
+                            
+                            // Check if topic is already selected
+                            if (selectedConsumerTopics.includes(topic)) {
+                                badge.classList.add('selected');
+                            }
+                            
+                            consumerTopicBadges.appendChild(badge);
+                        });
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching topics for consumer:', error);
+                    consumerTopicBadges.innerHTML = '<div class="text-danger"><i class="fas fa-exclamation-circle me-2"></i>Error loading topics: ' + error.message + '</div>';
+                });
+        }
+
+        function toggleConsumerTopic(badge, topicName) {
+            const index = selectedConsumerTopics.indexOf(topicName);
+            
+            if (index === -1) {
+                // Add topic to selection
+                selectedConsumerTopics.push(topicName);
+                badge.classList.add('selected');
+            } else {
+                // Remove topic from selection
+                selectedConsumerTopics.splice(index, 1);
+                badge.classList.remove('selected');
+            }
+        }
+
+        async function startConsuming() {
+            try {
+                const startBtn = document.getElementById('startConsumerBtn');
+                const consumerResponse = document.getElementById('consumerResponse');
+
+                if (selectedConsumerTopics.length === 0) {
+                    consumerResponse.value = "⚠️ Please select at least one topic to consume";
+                    return;
+                }
+
+                // Show loading state
+                startBtn.disabled = true;
+                startBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Starting...';
+                consumerResponse.value = "Starting consumer for topics: " + selectedConsumerTopics.join(', ') + "...";
+
+                const response = await fetch('http://localhost:3000/start-consuming', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        topics: selectedConsumerTopics
+                    }),
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    consumerResponse.value = "✅ " + JSON.stringify(result, null, 2);
+                    
+                    // Update UI state
+                    document.getElementById('stopConsumerBtn').disabled = false;
+                    
+                    // Start status checking
+                    startConsumerStatusChecking();
+                    
+                    // Start auto-refreshing messages
+                    startMessageRefresh();
+                } else {
+                    consumerResponse.value = "❌ " + JSON.stringify(result, null, 2);
+                }
+            } catch (error) {
+                document.getElementById('consumerResponse').value = "❌ Error: " + error.message;
+            } finally {
+                // Reset button state
+                const startBtn = document.getElementById('startConsumerBtn');
+                startBtn.disabled = false;
+                startBtn.innerHTML = '<i class="fas fa-play me-2"></i>Start Consumer';
+            }
+        }
+
+        async function stopConsuming() {
+            try {
+                const stopBtn = document.getElementById('stopConsumerBtn');
+                const consumerResponse = document.getElementById('consumerResponse');
+
+                // Show loading state
+                stopBtn.disabled = true;
+                stopBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Stopping...';
+                consumerResponse.value = "Stopping consumer...";
+
+                const response = await fetch('http://localhost:3000/stop-consuming', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    consumerResponse.value = "✅ " + JSON.stringify(result, null, 2);
+                    
+                    // Update UI state
+                    document.getElementById('startConsumerBtn').disabled = false;
+                    
+                    // Stop status checking
+                    stopConsumerStatusChecking();
+                } else {
+                    consumerResponse.value = "❌ " + JSON.stringify(result, null, 2);
+                }
+            } catch (error) {
+                document.getElementById('consumerResponse').value = "❌ Error: " + error.message;
+            } finally {
+                // Reset button state
+                const stopBtn = document.getElementById('stopConsumerBtn');
+                stopBtn.disabled = false;
+                stopBtn.innerHTML = '<i class="fas fa-stop me-2"></i>Stop Consumer';
+            }
+        }
+
+        async function clearMessages() {
+            try {
+                const response = await fetch('http://localhost:3000/consumed-messages', {
+                    method: 'DELETE',
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    document.getElementById('consumerResponse').value = "✅ " + JSON.stringify(result, null, 2);
+                    
+                    // Clear messages display
+                    document.getElementById('messagesContainer').innerHTML = 
+                        '<div class="text-muted text-center py-4"><i class="fas fa-inbox fa-2x mb-2"></i><div>No messages consumed yet</div><small>Start consumer to see messages here</small></div>';
+                    
+                    // Reset offset
+                    messageOffset = 0;
+                    
+                    // Update message count
+                    updateMessageCount(0);
+                } else {
+                    document.getElementById('consumerResponse').value = "❌ " + JSON.stringify(result, null, 2);
+                }
+            } catch (error) {
+                document.getElementById('consumerResponse').value = "❌ Error: " + error.message;
+            }
+        }
+
+        async function refreshMessages() {
+            messageOffset = 0;
+            await loadMessages(true);
+        }
+
+        async function loadMoreMessages() {
+            await loadMessages(false);
+        }
+
+        async function loadMessages(refresh = false) {
+            try {
+                const limit = 20;
+                const offset = refresh ? 0 : messageOffset;
+
+                const response = await fetch(`http://localhost:3000/consumed-messages?limit=${limit}&offset=${offset}`);
+                const result = await response.json();
+
+                if (response.ok) {
+                    const messagesContainer = document.getElementById('messagesContainer');
+                    
+                    if (refresh || messageOffset === 0) {
+                        messagesContainer.innerHTML = '';
+                    }
+
+                    if (result.messages.length === 0 && messageOffset === 0) {
+                        messagesContainer.innerHTML = 
+                            '<div class="text-muted text-center py-4"><i class="fas fa-inbox fa-2x mb-2"></i><div>No messages consumed yet</div><small>Start consumer to see messages here</small></div>';
+                    } else {
+                        result.messages.forEach(message => {
+                            const messageElement = createMessageElement(message);
+                            messagesContainer.appendChild(messageElement);
+                        });
+                        
+                        if (refresh) {
+                            messageOffset = result.messages.length;
+                        } else {
+                            messageOffset += result.messages.length;
+                        }
+                    }
+
+                    // Update load more button
+                    const loadMoreBtn = document.getElementById('loadMoreBtn');
+                    loadMoreBtn.disabled = !result.hasMore;
+                    
+                    // Update message count
+                    updateMessageCount(result.total);
+                } else {
+                    console.error('Error loading messages:', result);
+                }
+            } catch (error) {
+                console.error('Error loading messages:', error);
+            }
+        }
+
+        function createMessageElement(message) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message-item';
+            
+            const headerDiv = document.createElement('div');
+            headerDiv.className = 'message-header';
+            
+            const topicInfo = document.createElement('div');
+            topicInfo.innerHTML = `
+                <strong>Topic:</strong> ${message.topic} 
+                <strong>Partition:</strong> ${message.partition} 
+                <strong>Offset:</strong> ${message.offset}
+                ${message.key ? `<span class="message-key">Key: ${message.key}</span>` : ''}
+            `;
+            
+            const timestamp = document.createElement('div');
+            timestamp.className = 'message-timestamp';
+            timestamp.textContent = new Date(message.receivedAt).toLocaleString();
+            
+            headerDiv.appendChild(topicInfo);
+            headerDiv.appendChild(timestamp);
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+            
+            // Try to format JSON
+            try {
+                const jsonObj = JSON.parse(message.value);
+                contentDiv.textContent = JSON.stringify(jsonObj, null, 2);
+            } catch (e) {
+                contentDiv.textContent = message.value;
+            }
+            
+            messageDiv.appendChild(headerDiv);
+            messageDiv.appendChild(contentDiv);
+            
+            return messageDiv;
+        }
+
+        async function checkConsumerStatus() {
+            try {
+                const response = await fetch('http://localhost:3000/consumer-status');
+                const result = await response.json();
+
+                if (response.ok) {
+                    updateConsumerStatus(result);
+                    updateMessageCount(result.totalMessages);
+                }
+            } catch (error) {
+                console.error('Error checking consumer status:', error);
+            }
+        }
+
+        function updateConsumerStatus(status) {
+            const consumerStatusDiv = document.getElementById('consumerStatus');
+            
+            if (status.isConsuming) {
+                consumerStatusDiv.innerHTML = `
+                    <div class="status-indicator status-running">
+                        <i class="fas fa-circle me-2"></i>Consumer is running
+                    </div>
+                    <div class="mt-2 small text-muted">
+                        Latest: ${status.latestMessage ? new Date(status.latestMessage.receivedAt).toLocaleString() : 'No messages yet'}
+                    </div>
+                `;
+                document.getElementById('startConsumerBtn').disabled = true;
+                document.getElementById('stopConsumerBtn').disabled = false;
+            } else {
+                consumerStatusDiv.innerHTML = `
+                    <div class="status-indicator status-stopped">
+                        <i class="fas fa-circle me-2"></i>Consumer is stopped
+                    </div>
+                `;
+                document.getElementById('startConsumerBtn').disabled = false;
+                document.getElementById('stopConsumerBtn').disabled = true;
+            }
+        }
+
+        function updateMessageCount(count) {
+            const messageCountDiv = document.getElementById('messageCount');
+            messageCountDiv.innerHTML = `
+                <div class="h4 mb-0">${count}</div>
+                <small class="text-muted">Total messages consumed</small>
+            `;
+        }
+
+        function startConsumerStatusChecking() {
+            consumerStatusInterval = setInterval(checkConsumerStatus, 2000); // Check every 2 seconds
+        }
+
+        function stopConsumerStatusChecking() {
+            if (consumerStatusInterval) {
+                clearInterval(consumerStatusInterval);
+                consumerStatusInterval = null;
+            }
+        }
+
+        let messageRefreshInterval;
+
+        function startMessageRefresh() {
+            messageRefreshInterval = setInterval(() => {
+                if (messageOffset === 0) {
+                    refreshMessages();
+                }
+            }, 3000); // Refresh every 3 seconds
+        }
+
+        function stopMessageRefresh() {
+            if (messageRefreshInterval) {
+                clearInterval(messageRefreshInterval);
+                messageRefreshInterval = null;
+            }
+        }
+
+        async function consumeOnce() {
+            try {
+                const consumeOnceBtn = document.getElementById('consumeOnceBtn');
+                const consumerResponse = document.getElementById('consumerResponse');
+                const maxMessages = parseInt(document.getElementById('maxMessages').value);
+                const timeout = parseInt(document.getElementById('timeout').value);
+
+                if (selectedConsumerTopics.length === 0) {
+                    consumerResponse.value = "⚠️ Please select at least one topic to consume";
+                    return;
+                }
+
+                // Show loading state
+                consumeOnceBtn.disabled = true;
+                consumeOnceBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Consuming...';
+                consumerResponse.value = "Consuming messages from topics: " + selectedConsumerTopics.join(', ') + "...";
+
+                const response = await fetch('http://localhost:3000/consume-messages', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        topics: selectedConsumerTopics,
+                        maxMessages: maxMessages,
+                        timeout: timeout
+                    }),
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    consumerResponse.value = "✅ " + JSON.stringify(result, null, 2);
+                    
+                    // Display consumed messages
+                    if (result.messages.length > 0) {
+                        const messagesContainer = document.getElementById('messagesContainer');
+                        messagesContainer.innerHTML = '';
+                        
+                        result.messages.forEach(message => {
+                            const messageElement = createMessageElement(message);
+                            messagesContainer.appendChild(messageElement);
+                        });
+                    }
+                } else {
+                    consumerResponse.value = "❌ " + JSON.stringify(result, null, 2);
+                }
+            } catch (error) {
+                document.getElementById('consumerResponse').value = "❌ Error: " + error.message;
+            } finally {
+                // Reset button state
+                const consumeOnceBtn = document.getElementById('consumeOnceBtn');
+                consumeOnceBtn.disabled = false;
+                consumeOnceBtn.innerHTML = '<i class="fas fa-play me-2"></i>Consume Once';
+            }
+        }
     </script>
 </body>
 

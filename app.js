@@ -11,8 +11,14 @@ const kafka = new Kafka({
 });
 
 const producer = kafka.producer();
+const consumer = kafka.consumer({ groupId: 'kafka-cannon-consumer-group' });
 
-app.use(express.json());
+// เก็บข้อมูลที่ consume ได้
+let consumedMessages = [];
+let isConsuming = false;
+
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ limit: "50mb", extended: true }));
 app.use(express.static('public'));
 
 const admin = kafka.admin();
@@ -275,6 +281,179 @@ app.post('/create-topic-advanced', async (req, res) => {
         });
     } catch (error) {
         console.error('Error creating topic with custom configs:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// === Consumer APIs ===
+
+// เริ่ม consume ข้อมูลจาก topic
+app.post('/start-consuming', async (req, res) => {
+    try {
+        const { topics } = req.body;
+        
+        if (!topics || !Array.isArray(topics) || topics.length === 0) {
+            return res.status(400).json({ error: 'Topics array is required' });
+        }
+        
+        if (isConsuming) {
+            return res.status(400).json({ error: 'Consumer is already running' });
+        }
+        
+        await consumer.connect();
+        await consumer.subscribe({ topics, fromBeginning: false });
+        
+        // เคลียร์ข้อมูลเก่า
+        consumedMessages = [];
+        isConsuming = true;
+        
+        // เริ่ม consume ข้อมูล
+        consumer.run({
+            eachMessage: async ({ topic, partition, message }) => {
+                const messageData = {
+                    topic,
+                    partition,
+                    offset: message.offset,
+                    key: message.key ? message.key.toString() : null,
+                    value: message.value.toString(),
+                    timestamp: message.timestamp,
+                    headers: message.headers ? Object.fromEntries(
+                        Object.entries(message.headers).map(([k, v]) => [k, v.toString()])
+                    ) : {},
+                    receivedAt: new Date().toISOString()
+                };
+                
+                // เก็บข้อความที่ consume ได้ (จำกัดแค่ 1000 ข้อความล่าสุด)
+                consumedMessages.push(messageData);
+                if (consumedMessages.length > 1000) {
+                    consumedMessages.shift(); // ลบข้อความเก่าสุด
+                }
+                
+                console.log(`Consumed message from ${topic}:`, messageData);
+            },
+        });
+        
+        res.status(200).json({ 
+            message: `Started consuming from topics: ${topics.join(', ')}`,
+            topics 
+        });
+    } catch (error) {
+        console.error('Error starting consumer:', error);
+        isConsuming = false;
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// หยุด consume
+app.post('/stop-consuming', async (req, res) => {
+    try {
+        if (!isConsuming) {
+            return res.status(400).json({ error: 'Consumer is not running' });
+        }
+        
+        await consumer.disconnect();
+        isConsuming = false;
+        
+        res.status(200).json({ message: 'Consumer stopped successfully' });
+    } catch (error) {
+        console.error('Error stopping consumer:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// ดูข้อมูลที่ consume ได้
+app.get('/consumed-messages', (req, res) => {
+    const { limit = 50, offset = 0 } = req.query;
+    const startIndex = parseInt(offset);
+    const endIndex = startIndex + parseInt(limit);
+    
+    const messages = consumedMessages.slice().reverse().slice(startIndex, endIndex);
+    
+    res.json({
+        messages,
+        total: consumedMessages.length,
+        isConsuming,
+        hasMore: endIndex < consumedMessages.length
+    });
+});
+
+// ดูสถานะของ consumer
+app.get('/consumer-status', (req, res) => {
+    res.json({
+        isConsuming,
+        totalMessages: consumedMessages.length,
+        latestMessage: consumedMessages.length > 0 ? consumedMessages[consumedMessages.length - 1] : null
+    });
+});
+
+// เคลียร์ข้อมูลที่ consume ไว้
+app.delete('/consumed-messages', (req, res) => {
+    consumedMessages = [];
+    res.json({ message: 'Consumed messages cleared successfully' });
+});
+
+// Consumer แบบ one-time (อ่านข้อมูลจำนวนหนึ่งแล้วหยุด)
+app.post('/consume-messages', async (req, res) => {
+    try {
+        const { topics, maxMessages = 10, timeout = 30000 } = req.body;
+        
+        if (!topics || !Array.isArray(topics) || topics.length === 0) {
+            return res.status(400).json({ error: 'Topics array is required' });
+        }
+        
+        // สร้าง consumer ใหม่สำหรับงานนี้
+        const tempConsumer = kafka.consumer({ 
+            groupId: `temp-consumer-${Date.now()}` 
+        });
+        
+        const messages = [];
+        let messageCount = 0;
+        
+        await tempConsumer.connect();
+        await tempConsumer.subscribe({ topics, fromBeginning: false });
+        
+        const consumePromise = new Promise((resolve, reject) => {
+            const timeoutId = setTimeout(() => {
+                resolve(messages);
+            }, timeout);
+            
+            tempConsumer.run({
+                eachMessage: async ({ topic, partition, message }) => {
+                    const messageData = {
+                        topic,
+                        partition,
+                        offset: message.offset,
+                        key: message.key ? message.key.toString() : null,
+                        value: message.value.toString(),
+                        timestamp: message.timestamp,
+                        headers: message.headers ? Object.fromEntries(
+                            Object.entries(message.headers).map(([k, v]) => [k, v.toString()])
+                        ) : {},
+                        receivedAt: new Date().toISOString()
+                    };
+                    
+                    messages.push(messageData);
+                    messageCount++;
+                    
+                    if (messageCount >= maxMessages) {
+                        clearTimeout(timeoutId);
+                        resolve(messages);
+                    }
+                },
+            }).catch(reject);
+        });
+        
+        const result = await consumePromise;
+        await tempConsumer.disconnect();
+        
+        res.json({
+            messages: result,
+            count: result.length,
+            maxMessages,
+            timeout
+        });
+    } catch (error) {
+        console.error('Error consuming messages:', error);
         res.status(500).json({ error: error.message });
     }
 });
