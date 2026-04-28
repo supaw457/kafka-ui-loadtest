@@ -1,7 +1,7 @@
 #!/bin/bash
 
 BASEDIR="$(cd "$(dirname "$0")" && pwd)"
-KAFKA_DIR="$BASEDIR/kafka/kafka_2.13-4.0.0"
+KAFKA_DIR="$BASEDIR/kafka/kafka_2.13-4.2.0"
 KAFKA_CONFIG="$KAFKA_DIR/kraft-server.properties"
 KAFKA_STORAGE_DIR="$BASEDIR/kafka-logs"
 LOG_DIR="$BASEDIR/logs"
@@ -25,7 +25,8 @@ if [ ! -f "$KAFKA_STORAGE_DIR/meta.properties" ]; then
   CLUSTER_ID=$("$KAFKA_DIR/bin/kafka-storage.sh" random-uuid)
   "$KAFKA_DIR/bin/kafka-storage.sh" format \
     --config "$KAFKA_CONFIG" \
-    --cluster-id "$CLUSTER_ID"
+    --cluster-id "$CLUSTER_ID" \
+    --standalone
 
   echo "✅ Kafka storage formatted"
 fi

@@ -2,8 +2,8 @@ module.exports = {
   apps: [
     {
       name: 'kafka-server',
-      script: './kafka/kafka_2.13-4.0.0/bin/kafka-server-start.sh',
-      args: './kafka/kafka_2.13-4.0.0/kraft-server.properties',
+      script: './kafka/kafka_2.13-4.2.0/bin/kafka-server-start.sh',
+      args: './kafka/kafka_2.13-4.2.0/kraft-server.properties',
       instances: 1,
       autorestart: true,
       watch: false,

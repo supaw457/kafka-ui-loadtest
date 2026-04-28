@@ -32,7 +32,7 @@ echo "✅ All services stopped successfully!"
 echo ""
 echo "To start again: ./start-pm2.sh"
 BASEDIR="$(cd "$(dirname "$0")" && pwd)"
-KAFKA_DIR="$BASEDIR/kafka/kafka_2.13-4.0.0"
+KAFKA_DIR="$BASEDIR/kafka/kafka_2.13-4.2.0"
 
 if [ -f "$KAFKA_DIR/bin/kafka-server-stop.sh" ]; then
     "$KAFKA_DIR/bin/kafka-server-stop.sh"
